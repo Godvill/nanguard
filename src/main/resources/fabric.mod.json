@@ -1,0 +1,31 @@
+{
+	"schemaVersion": 1,
+	"id": "nanguard",
+	"version": "${version}",
+	"name": "Nanguard",
+	"description": "Safety net against broken mods: blocks NaN / Infinity / overflow values from corrupting entity health and absorption, and auto-resets stuck negative absorption. Logs the likely source mod with a filtered stack.",
+	"authors": [
+		"Roklum"
+	],
+	"contact": {
+		"homepage": "https://github.com/Godvill/nanguard",
+		"sources": "https://github.com/Godvill/nanguard"
+	},
+	"license": "MIT",
+	"icon": "assets/nanguard/icon.png",
+	"environment": "*",
+	"entrypoints": {
+		"main": [
+			"me.proferk.nanguard.NaNGuard"
+		]
+	},
+	"mixins": [
+		"nanguard.mixins.json"
+	],
+	"depends": {
+	"fabricloader": ">=0.20.1",
+	"minecraft": "~1.20.1",
+	"java": ">=17",
+	"fabric-api": "*"
+}
+}
