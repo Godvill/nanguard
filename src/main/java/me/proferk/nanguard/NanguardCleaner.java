@@ -60,6 +60,9 @@ public final class NanguardCleaner {
 	public static void cleanOnLoad(Entity entity) {
 		if (!(entity instanceof LivingEntity living)) return;
 
+		// Свежая загрузка = новая жизнь для watch-состояния: дрейф и кулдаун с нуля.
+		NanguardWatch.reset(living.getUUID());
+
 		if (NaNGuard.isBad(living.getHealth())) {
 			NanguardLog.block("health-on-load", living.getName().getString(), living.getHealth(), 0.0F);
 		}

@@ -14,6 +14,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import me.proferk.nanguard.NanguardLog;
+import me.proferk.nanguard.NanguardWatch;
 
 @Mixin(LivingEntity.class)
 public class LivingEntityMixin {
@@ -95,6 +96,17 @@ public class LivingEntityMixin {
       ci.cancel();
   }
 
+  @Inject(method = "setHealth", at = @At("HEAD"))
+  private void nanguard$watchHealth(float value, CallbackInfo ci) {
+      if (NANGUARD_REENTRY.get() || NANGUARD_KILL.get()) return;
+
+      LivingEntity self = (LivingEntity) (Object) this;
+      float old = self.getHealth();
+      if (Float.compare(old, value) == 0) return;
+
+      NanguardWatch.observeHealth(self, old, value);
+  }
+
   @Inject(method = "setAbsorptionAmount", at = @At("HEAD"), cancellable = true)
   private void nanguard$fixAbsorption(float value, CallbackInfo ci) {
       // Честный /kill пропускаем: ваниль бьёт Float.MAX_VALUE, и absorption
@@ -123,13 +135,9 @@ public class LivingEntityMixin {
       float old = self.getAbsorptionAmount();
       if (Float.compare(old, value) == 0) return;
 
-      boolean stuck = NanguardLog.watch(self.getName().getString(), self.getUUID(),
-              self.level().getGameTime(), old, value);
-
-      if (stuck) {
+      if (NanguardWatch.observeAbsorption(self, old, value)) {
           // [NEG-STUCK]: минус не погас между тиками — «почтовый ящик» протёк.
-          // Оригинальную запись минуса отменяем и чистим поле до нуля.
-          NanguardLog.block("absorption-stuck-reset", self.getName().getString(), value, 0.0F);
+          // Лог блокировки уже записал NanguardWatch; здесь только сброс поля.
           NANGUARD_REENTRY.set(true);
           try {
               self.setAbsorptionAmount(0.0F);

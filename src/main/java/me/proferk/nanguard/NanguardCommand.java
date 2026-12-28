@@ -1,4 +1,4 @@
-package me.proferk.nanguard; // пакет как у тебя в миксине
+package me.proferk.nanguard;
 
 import com.mojang.brigadier.CommandDispatcher;
 import net.minecraft.commands.CommandSourceStack;
@@ -15,11 +15,10 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.ArrayList;
-import java.util.List;
+
 
 public final class NanguardCommand {
     private static final Logger LOGGER = LoggerFactory.getLogger("nanguard");
-    private static final float LIMIT = 1_000_000.0F;
 
     private static final Attribute[] WATCHED = {
             Attributes.MAX_HEALTH, Attributes.ARMOR, Attributes.ARMOR_TOUGHNESS,
@@ -39,17 +38,52 @@ public final class NanguardCommand {
         .then(Commands.literal("fix")
                 .executes(ctx -> run(ctx.getSource(), true)))
         .then(Commands.literal("fixme")
-                .executes(ctx -> fixMe(ctx.getSource()))));
-
+                .executes(ctx -> fixMe(ctx.getSource())))
+        .then(Commands.literal("reload")
+                .executes(ctx -> reload(ctx.getSource())))
+        .then(Commands.literal("watch")
+                .executes(ctx -> showWatch(ctx.getSource()))));
     }
 
-    private static boolean isBad(float v) {
-        return Float.isNaN(v) || Float.isInfinite(v) || Math.abs(v) > LIMIT;
+    
+
+        private static int reload(CommandSourceStack source) {
+        NanguardWatch.load();
+        NanguardWatch.clearState();
+        NanguardLog.clearSeenCache();
+
+        NanguardWatch.Config c = NanguardWatch.config();
+        String msg = "[nanguard] Watch config reloaded: health jump "
+                + (c.healthRelJump * 100) + "% of max health (min " + c.healthMinAbsJump + "), "
+                + "absorption jump " + (c.absorptionRelJump * 100) + "% of max health (min "
+                + c.absorptionMinAbsJump + "), window " + c.driftWindowTicks
+                + "t, grace " + c.spawnGraceTicks + "t, cooldown " + c.logCooldownTicks + "t";
+        source.sendSuccess(() -> Component.literal(msg), false);
+        LOGGER.info("[nanguard] watch config reloaded");
+        return 1;
     }
 
-    private static boolean isBad(double v) {
-        return Double.isNaN(v) || Double.isInfinite(v) || Math.abs(v) > LIMIT;
+    private static int showWatch(CommandSourceStack source) {
+        NanguardWatch.Config c = NanguardWatch.config();
+        String[] lines = {
+                "[nanguard] watch config (nanguard-watch.json):",
+                "  absorptionRelJump    = " + c.absorptionRelJump,
+                "  absorptionMinAbsJump = " + c.absorptionMinAbsJump,
+                "  healthRelJump        = " + c.healthRelJump,
+                "  healthMinAbsJump     = " + c.healthMinAbsJump,
+                "  driftWindowTicks     = " + c.driftWindowTicks,
+                "  spawnGraceTicks      = " + c.spawnGraceTicks,
+                "  logCooldownTicks     = " + c.logCooldownTicks,
+                "  stackDepth           = " + c.stackDepth,
+                "  trustedPackages      = " + String.join(", ", c.trustedPackages)
+        };
+        for (String line : lines) {
+            final String l = line;
+            source.sendSuccess(() -> Component.literal(l), false);
+        }
+        return 1;
     }
+
 
     private static int run(CommandSourceStack source, boolean apply) {
         int scanned = 0;
@@ -77,8 +111,7 @@ public final class NanguardCommand {
 
         String result = "[nanguard] " + (apply ? "Done" : "Dry run") + ": scanned " + scanned
         + ", would kill " + killed + ", would clean " + cleaned;
-source.sendSuccess(() -> Component.literal(result), false);
-
+        source.sendSuccess(() -> Component.literal(result), false);
 
         return killed;
     }
@@ -93,7 +126,7 @@ source.sendSuccess(() -> Component.literal(result), false);
         float hp = living.getHealth();
 
         // Битое здоровье или битый max_health -> смерть с дропом
-        if (isBad(hp) || isBad(max)) {
+        if (NaNGuard.isBad(hp) || NaNGuard.isBad(max)) {
             if (apply) {
                 // Важно: NaN не проходит проверку health <= 0, поэтому сначала
                 // нормализуем здоровье, а потом добиваем штатным kill().
@@ -114,7 +147,7 @@ source.sendSuccess(() -> Component.literal(result), false);
         int cleaned = 0;
 
         float ab = living.getAbsorptionAmount();
-        if (isBad(ab)) {
+        if (NaNGuard.isBad(ab)) {
             cleaned++;
             if (apply) {
                 living.setAbsorptionAmount(0.0F);
@@ -135,7 +168,7 @@ source.sendSuccess(() -> Component.literal(result), false);
             AttributeInstance inst = living.getAttribute(attr);
             if (inst == null) continue;
             for (AttributeModifier mod : new ArrayList<>(inst.getModifiers())) {
-                if (!isBad(mod.getAmount())) continue;
+                if (!NaNGuard.isBad(mod.getAmount())) continue;
                 cleaned++;
                 if (apply) {
                     inst.removeModifier(mod);

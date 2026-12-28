@@ -17,6 +17,9 @@ public class NaNGuard implements ModInitializer {
 
 	@Override
 	public void onInitialize() {
+		// Конфиг watch-режима читаем первым: до команд, событий и сущностей.
+		NanguardWatch.load();
+
 		CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) ->
 				NanguardCommand.register(dispatcher));
 
